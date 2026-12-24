@@ -1,8 +1,8 @@
 /**
  * dsh wiring for obsidian-push: renders archived transcript sidecars into the
  * user's Obsidian vault, and `/archive` walks the whole chain (归档检查 → 推送 →
- * 检索面) with one line per step. Reads the transcript JSONL contract (same
- * schema and default dataDir as dsh-plugin-transcript); never writes sidecars.
+ * 检索面 → 会话索引) with one line per step. Reads the transcript JSONL contract
+ * (same schema and default dataDir as dsh-plugin-transcript); never writes sidecars.
  */
 import type { Context } from '@deepseek-ai/cordis';
 import Schema from '@deepseek-ai/schemastery';
@@ -36,5 +36,14 @@ export interface PushResult {
     details: string[];
     targets: number;
 }
+/** temp+rename atomic write — the family rule for anything others may read. */
+export declare function writeAtomic(dest: string, content: string): void;
+interface ParsedFilePush {
+    source?: string;
+    folder?: string;
+    error?: string;
+}
+export declare function parsePushFileInput(rawInput: string): ParsedFilePush;
 export declare function apply(ctx: Context, config: Config): void;
+export {};
 //# sourceMappingURL=plugin.d.ts.map

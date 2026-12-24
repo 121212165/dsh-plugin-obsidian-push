@@ -11,7 +11,7 @@
  *     instead of pretending to do a step that does not exist.
  */
 
-import { noteFilename, type PushRecordLike } from './push.ts';
+import { compareAt, noteFilename, type PushRecordLike } from './push.ts';
 
 export function shortId(sessionId: string, width = 12): string {
   return sessionId.replace(/^session-/, '').slice(0, width);
@@ -74,7 +74,7 @@ export function archiveVerdict(check: ArchiveCheck, written: number, skipped: nu
 /** The session's display title for the MOC: first user message, whitespace
  * collapsed, capped at 40 chars — the same cap deriveTitle uses upstream. */
 export function sessionTitle(lines: PushRecordLike[], max = 40): string {
-  const sorted = [...lines].sort((a, b) => (a.at < b.at ? -1 : 1));
+  const sorted = [...lines].sort(compareAt);
   const firstUser = sorted.find((line) => line.kind === 'user' && line.text.trim());
   const text = (firstUser?.text ?? '').replace(/\s+/g, ' ').trim();
   if (!text) return '（无标题）';
@@ -94,7 +94,7 @@ export interface IndexRow {
 export function indexRows(groups: Map<string, PushRecordLike[]>): IndexRow[] {
   return [...groups.entries()]
     .map(([sessionId, lines]) => {
-      const sorted = [...lines].sort((a, b) => (a.at < b.at ? -1 : 1));
+      const sorted = [...lines].sort(compareAt);
       const firstAt = sorted[0]?.at ?? '';
       return {
         date: firstAt.slice(0, 10),
@@ -103,12 +103,16 @@ export function indexRows(groups: Map<string, PushRecordLike[]>): IndexRow[] {
         file: noteFilename(sessionId, firstAt),
       };
     })
-    .sort((a, b) => (a.date < b.date ? 1 : a.date > b.date ? -1 : a.short < b.short ? 1 : -1));
+    .sort((a, b) => (a.date < b.date ? 1 : a.date > b.date ? -1 : a.short < b.short ? 1 : a.short > b.short ? -1 : 0));
+}
+
+function escapeWikilinkAlias(text: string): string {
+  return text.replace(/\\/g, '\\\\').replace(/[\[\]|]/g, '\\$&');
 }
 
 /** The MOC body written to `<vault>/<subfolder>/Index.md` after a push. */
 export function buildIndex(groups: Map<string, PushRecordLike[]>, subfolder: string): string {
   const rows = indexRows(groups);
-  const lines = rows.map((row) => `- ${row.date} · [[${subfolder}/${row.file.replace(/\.md$/, '')}|${row.title}]] · ${row.short}`);
+  const lines = rows.map((row) => `- ${row.date} · [[${subfolder}/${row.file.replace(/\.md$/, '')}|${escapeWikilinkAlias(row.title)}]] · ${row.short}`);
   return [`# 会话索引（MOC）`, '', `${rows.length} 个会话，/archive 自动生成，勿手改。`, '', ...lines, ''].join('\n');
 }

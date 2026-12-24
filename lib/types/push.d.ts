@@ -22,12 +22,21 @@ export interface PlannedNote {
     sessionId: string;
     day: string;
 }
+/** Plain YAML scalars for safe tokens; anything else is quoted and escaped so
+ * newlines/colons in a session id or tag cannot inject frontmatter lines. */
+export declare function yamlScalar(value: string): string;
 export declare function frontmatter(options: PushOptions, sessionId: string, firstAt: string, lastAt: string, entries: number): string;
 /** Sortable, collision-free: day + short session id. The harness prefixes
  * every id with 'session-' — strip it and keep 12 chars of the uuid part,
- * matching html-report (8 chars of uuid collided same-day). */
+ * matching html-report (8 chars of uuid collided same-day). Characters that
+ * could break out of a filename (slashes, separators, NUL) are neutralized. */
 export declare function shortSessionId(sessionId: string): string;
 export declare function noteFilename(sessionId: string, firstAt: string): string;
+export declare function compareAt(a: {
+    at: string;
+}, b: {
+    at: string;
+}): number;
 export declare function planNote(records: PushRecordLike[], options: PushOptions): PlannedNote | null;
 /** Idempotence: skip when the existing note is byte-identical, overwrite when it
  * differs (a re-push after more lines landed should win), report both. */
