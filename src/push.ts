@@ -28,27 +28,49 @@ export interface PlannedNote {
   day: string;
 }
 
+function quoteYaml(value: string): string {
+  return `"${value
+    .replace(/\\/g, '\\\\')
+    .replace(/"/g, '\\"')
+    .replace(/\r/g, '\\r')
+    .replace(/\n/g, '\\n')
+    .replace(/\t/g, '\\t')
+    .replace(/[\u0000-\u001f\u007f]/g, (char) => `\\u${char.charCodeAt(0).toString(16).padStart(4, '0')}`)}"`;
+}
+
+/** Plain YAML scalars for safe tokens; anything else is quoted and escaped so
+ * newlines/colons in a session id or tag cannot inject frontmatter lines. */
+export function yamlScalar(value: string): string {
+  return /^[A-Za-z0-9._:+-]+$/.test(value) ? value : quoteYaml(value);
+}
+
 export function frontmatter(options: PushOptions, sessionId: string, firstAt: string, lastAt: string, entries: number): string {
-  const lines = ['---', `title: "${(options.title ?? `Session ${sessionId.slice(0, 8)}`).replace(/\\/g, '\\\\').replace(/"/g, '\\"')}"`, `date: ${firstAt.slice(0, 10)}`, `session: ${sessionId}`, `entries: ${entries}`, `first: ${firstAt}`, `last: ${lastAt}`, 'tags:'];
-  for (const tag of options.tags) lines.push(`  - ${tag}`);
+  const lines = ['---', `title: ${quoteYaml(options.title ?? `Session ${sessionId.slice(0, 8)}`)}`, `date: ${firstAt.slice(0, 10)}`, `session: ${yamlScalar(sessionId)}`, `entries: ${entries}`, `first: ${yamlScalar(firstAt)}`, `last: ${yamlScalar(lastAt)}`, 'tags:'];
+  for (const tag of options.tags) lines.push(`  - ${yamlScalar(tag)}`);
   lines.push('---');
   return lines.join('\n');
 }
 
 /** Sortable, collision-free: day + short session id. The harness prefixes
  * every id with 'session-' — strip it and keep 12 chars of the uuid part,
- * matching html-report (8 chars of uuid collided same-day). */
+ * matching html-report (8 chars of uuid collided same-day). Characters that
+ * could break out of a filename (slashes, separators, NUL) are neutralized. */
 export function shortSessionId(sessionId: string): string {
-  return sessionId.replace(/^session-/, '').slice(0, 12);
+  const raw = sessionId.replace(/^session-/, '').slice(0, 12).replace(/[^A-Za-z0-9._-]/g, '_');
+  return raw || 'session';
 }
 
 export function noteFilename(sessionId: string, firstAt: string): string {
   return `${firstAt.slice(0, 10)}-${shortSessionId(sessionId)}.md`;
 }
 
+export function compareAt(a: { at: string }, b: { at: string }): number {
+  return a.at < b.at ? -1 : a.at > b.at ? 1 : 0;
+}
+
 export function planNote(records: PushRecordLike[], options: PushOptions): PlannedNote | null {
   if (!records.length) return null;
-  const sorted = [...records].sort((a, b) => (a.at < b.at ? -1 : 1));
+  const sorted = [...records].sort(compareAt);
   const sessionId = sorted[0]!.sessionId;
   const firstAt = sorted[0]!.at;
   const lastAt = sorted[sorted.length - 1]!.at;
